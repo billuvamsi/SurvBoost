@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="description" content="AI-powered clinical tool predicting two-year survival probability in oral cancer patients."/>
+  <title>Oral Cancer Survival Prediction | AI Clinical Decision Support</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ═══════════════════════════════════════════
+       TOKENS
+    ═══════════════════════════════════════════ */
+    :root{
+      --navy:      #0A2342;
+      --blue:      #1565C0;
+      --blue-mid:  #1976D2;
+      --teal:      #00796B;
+      --teal-lt:   #E0F2F1;
+      --sky:       #E3F2FD;
+      --white:     #FFFFFF;
+      --off-white: #F7FAFC;
+      --bg:        #EEF2F7;
+      --card:      #FFFFFF;
+      --border:    #D1DCE8;
+      --text:      #1A2B3C;
+      --text-sec:  #4A6280;
+      --text-mute: #8FA3BC;
+      --success:   #2E7D32;
+      --success-lt:#E8F5E9;
+      --warn:      #E65100;
+      --warn-lt:   #FFF3E0;
+      --danger:    #C62828;
+      --danger-lt: #FFEBEE;
+      --shadow-sm: 0 1px 3px rgba(10,35,66,.08), 0 1px 2px rgba(10,35,66,.06);
+      --shadow-md: 0 4px 12px rgba(10,35,66,.1), 0 2px 4px rgba(10,35,66,.06);
+      --shadow-lg: 0 10px 30px rgba(10,35,66,.12);
+      --radius:    12px;
+      --radius-sm: 7px;
+      --trans:     all .22s cubic-bezier(.4,0,.2,1);
+    }
+
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth;font-size:15px}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+    /* ═══════════════════════════════════════════
+       TOP NAV
+    ═══════════════════════════════════════════ */
+    nav{
+      position:sticky;top:0;z-index:100;
+      background:var(--navy);
+      display:flex;align-items:center;justify-content:space-between;
+      padding:.75rem 2.5rem;
+      box-shadow:0 2px 12px rgba(0,0,0,.25);
+    }
+    .nav-brand{display:flex;align-items:center;gap:.75rem}
+    .nav-logo{
+      width:40px;height:40px;border-radius:50%;
+      background:linear-gradient(135deg,#1E88E5,#00ACC1);
+      display:flex;align-items:center;justify-content:center;
+      font-size:1.2rem;flex-shrink:0;
+      box-shadow:0 0 0 3px rgba(255,255,255,.15);
+    }
+    .nav-title{
+      font-size:.95rem;font-weight:700;color:#FFFFFF;letter-spacing:.01em;
+      line-height:1.3;
+    }
+    .nav-subtitle{font-size:.7rem;color:rgba(255,255,255,.55);font-weight:400}
+    .nav-badge{
+      background:rgba(0,172,193,.2);border:1px solid rgba(0,172,193,.4);
+      color:#80DEEA;font-size:.68rem;font-weight:700;
+      padding:.25rem .75rem;border-radius:99px;letter-spacing:.06em;
+      text-transform:uppercase;
+    }
+    #status-pill{
+      display:flex;align-items:center;gap:.5rem;
+      background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+      border-radius:99px;padding:.3rem .85rem;
+    }
+    .s-dot{
+      width:8px;height:8px;border-radius:50%;
+      background:#FFAB40;animation:pulse-s 1.2s ease-in-out infinite;
+    }
+    .s-dot.ready{background:#69F0AE;animation:none}
+    .s-dot.error{background:#FF5252;animation:none}
+    @keyframes pulse-s{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.6}}
+    #status-label{font-size:.72rem;color:rgba(255,255,255,.7);white-space:nowrap}
+
+    /* ═══════════════════════════════════════════
+       HERO BANNER
+    ═══════════════════════════════════════════ */
+    .hero{
+      position:relative;height:280px;overflow:hidden;
+      background:#0A2342;
+    }
+    .hero-img{
+      position:absolute;inset:0;width:100%;height:100%;
+      object-fit:cover;object-position:center 30%;
+      opacity:.45;
+    }
+    .hero-overlay{
+      position:absolute;inset:0;
+      background:linear-gradient(135deg,rgba(10,35,66,.92) 0%,rgba(21,101,192,.75) 60%,rgba(0,121,107,.5) 100%);
+    }
+    .hero-content{
+      position:relative;z-index:2;
+      height:100%;display:flex;align-items:center;
+      padding:0 2.5rem;gap:2.5rem;
+      max-width:1400px;margin:0 auto;
+    }
+    .hero-illustration{
+      width:200px;height:200px;object-fit:contain;
+      filter:drop-shadow(0 8px 24px rgba(0,0,0,.4));
+      flex-shrink:0;border-radius:16px;
+    }
+    .hero-text{flex:1}
+    .hero-tag{
+      display:inline-flex;align-items:center;gap:.4rem;
+      background:rgba(0,172,193,.2);border:1px solid rgba(0,172,193,.35);
+      color:#80DEEA;font-size:.7rem;font-weight:700;
+      padding:.25rem .75rem;border-radius:99px;margin-bottom:.8rem;
+      letter-spacing:.08em;text-transform:uppercase;
+    }
+    .hero-h1{
+      font-size:clamp(1.4rem,3vw,2.1rem);font-weight:800;
+      color:#FFFFFF;line-height:1.2;margin-bottom:.6rem;
+      letter-spacing:-.02em;
+    }
+    .hero-desc{
+      font-size:.88rem;color:rgba(255,255,255,.72);
+      line-height:1.65;max-width:520px;
+    }
+    .hero-stats{
+      display:flex;gap:1.5rem;margin-top:1.2rem;flex-wrap:wrap;
+    }
+    .stat-chip{
+      background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+      border-radius:8px;padding:.5rem 1rem;text-align:center;
+      backdrop-filter:blur(4px);
+    }
+    .stat-chip .sv{font-size:1.05rem;font-weight:800;color:#80DEEA;display:block}
+    .stat-chip .sl{font-size:.65rem;color:rgba(255,255,255,.6);margin-top:.1rem;display:block}
+
+    /* ═══════════════════════════════════════════
+       MAIN LAYOUT
+    ═══════════════════════════════════════════ */
+    .page-body{
+      max-width:1400px;margin:0 auto;
+      padding:1.75rem 2.5rem 3rem;
+      display:grid;
+      grid-template-columns:1fr 420px;
+      gap:1.75rem;
+      align-items:start;
+    }
+
+    /* ═══════════════════════════════════════════
+       CARD
+    ═══════════════════════════════════════════ */
+    .card{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--radius);box-shadow:var(--shadow-sm);
+      transition:var(--trans);
+    }
+    .card:hover{box-shadow:var(--shadow-md)}
+    .card-header{
+      padding:1.1rem 1.5rem .9rem;
+      border-bottom:1px solid var(--border);
+      display:flex;align-items:center;gap:.65rem;
+    }
+    .card-icon{
+      width:32px;height:32px;border-radius:8px;
+      background:var(--sky);display:flex;align-items:center;justify-content:center;
+      font-size:1rem;flex-shrink:0;
+    }
+    .card-heading{font-size:.82rem;font-weight:700;color:var(--navy);letter-spacing:.03em;text-transform:uppercase}
+    .card-sub{font-size:.72rem;color:var(--text-mute);margin-top:.15rem}
+    .card-body{padding:1.4rem 1.5rem}
+
+    /* ═══════════════════════════════════════════
+       FEATURE GRID — horizontal 2 rows × 5 cols
+    ═══════════════════════════════════════════ */
+    .features-grid{
+      display:grid;
+      grid-template-columns:repeat(5,1fr);
+      gap:1rem 1rem;
+      margin-bottom:1.2rem;
+    }
+    .feat-cell{display:flex;flex-direction:column;gap:.35rem}
+    .feat-label{
+      font-size:.72rem;font-weight:700;color:var(--navy);
+      letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .enc-row{display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.1rem}
+    .enc-pill{
+      font-size:.6rem;font-weight:600;
+      background:var(--sky);color:var(--blue);
+      border:1px solid rgba(21,101,192,.2);
+      border-radius:4px;padding:.1rem .35rem;white-space:nowrap;
+    }
+
+    /* Age row - special full-width */
+    .age-row{
+      display:grid;grid-template-columns:1fr auto;
+      align-items:center;gap:.75rem;
+      background:var(--sky);border-radius:var(--radius-sm);
+      padding:.85rem 1.1rem;margin-bottom:1rem;
+      border:1px solid rgba(21,101,192,.15);
+    }
+    .age-row-label{
+      display:flex;align-items:center;gap:.6rem;
+    }
+    .age-icon{font-size:1.1rem}
+    .age-txt .at{font-size:.78rem;font-weight:700;color:var(--navy)}
+    .age-txt .as{font-size:.68rem;color:var(--text-mute)}
+    .age-slider-wrap{display:flex;align-items:center;gap:.75rem;flex:1}
+    input[type="range"]{
+      flex:1;height:5px;background:var(--border);
+      border-radius:3px;appearance:none;cursor:pointer;outline:none;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      appearance:none;width:18px;height:18px;border-radius:50%;
+      background:var(--blue);border:2px solid #fff;
+      box-shadow:0 1px 4px rgba(21,101,192,.4);
+    }
+    .age-badge{
+      font-size:1rem;font-weight:800;color:var(--blue);
+      min-width:2.5rem;text-align:center;
+      background:#fff;border:1px solid var(--border);
+      border-radius:6px;padding:.2rem .5rem;
+    }
+
+    /* Select */
+    select{
+      width:100%;padding:.5rem .55rem;
+      background:#fff;color:var(--text);
+      border:1px solid var(--border);border-radius:var(--radius-sm);
+      font-size:.76rem;font-family:'Inter',sans-serif;
+      outline:none;cursor:pointer;transition:var(--trans);
+      appearance:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%234A6280' d='M5 7L0 2h10z'/%3E%3C/svg%3E");
+      background-repeat:no-repeat;background-position:right .5rem center;
+      padding-right:1.6rem;
+    }
+    select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,101,192,.12)}
+    select option{font-size:.76rem}
+
+    /* Predict button */
+    .btn-row{
+      display:grid;grid-template-columns:1fr auto;
+      align-items:center;gap:1rem;
+      padding-top:.8rem;border-top:1px solid var(--border);
+    }
+    .btn-tip{font-size:.73rem;color:var(--text-mute);line-height:1.5}
+    #btn-predict{
+      padding:.75rem 2rem;
+      background:linear-gradient(135deg,var(--blue) 0%,var(--teal) 100%);
+      color:#fff;font-weight:700;font-size:.88rem;
+      border:none;border-radius:var(--radius-sm);
+      cursor:pointer;transition:var(--trans);
+      white-space:nowrap;
+      box-shadow:0 3px 10px rgba(21,101,192,.35);
+      display:flex;align-items:center;gap:.5rem;
+    }
+    #btn-predict:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(21,101,192,.45)}
+    #btn-predict:active{transform:translateY(0)}
+    #btn-predict:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+    .spinner{
+      width:15px;height:15px;border:2px solid rgba(255,255,255,.35);
+      border-top-color:#fff;border-radius:50%;
+      animation:spin .7s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ═══════════════════════════════════════════
+       RIGHT PANEL — RESULTS
+    ═══════════════════════════════════════════ */
+    .results-col{display:flex;flex-direction:column;gap:1.25rem}
+
+    /* Placeholder */
+    .placeholder-card{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--radius);box-shadow:var(--shadow-sm);
+      overflow:hidden;
+    }
+    .stats-img{width:100%;display:block;border-radius:var(--radius) var(--radius) 0 0;object-fit:cover;height:220px}
+    .placeholder-body{padding:1.4rem;text-align:center}
+    .placeholder-body h3{font-size:.95rem;font-weight:700;color:var(--navy);margin-bottom:.5rem}
+    .placeholder-body p{font-size:.8rem;color:var(--text-sec);line-height:1.6}
+
+    /* Probability hero */
+    #prob-card{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--radius);box-shadow:var(--shadow-md);
+      overflow:hidden;display:none;
+      animation:fadeUp .4s ease;
+    }
+    @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .prob-top{
+      padding:1.25rem 1.5rem;
+      display:flex;align-items:center;gap:1.25rem;
+    }
+    /* Gauge */
+    .gauge-wrap{position:relative;width:110px;height:110px;flex-shrink:0}
+    #gauge-svg{width:110px;height:110px}
+    .gauge-center{
+      position:absolute;inset:0;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+    }
+    .gauge-pct{font-size:1.25rem;font-weight:800;color:var(--text);line-height:1}
+    .gauge-lbl{font-size:.6rem;color:var(--text-mute);margin-top:.15rem}
+
+    .prob-meta{flex:1}
+    .prob-title{font-size:.75rem;font-weight:700;color:var(--text-mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.3rem}
+    .prob-big{font-size:2.2rem;font-weight:800;line-height:1;margin-bottom:.35rem}
+    .prob-big.good{color:var(--success)}
+    .prob-big.mid{color:var(--warn)}
+    .prob-big.bad{color:var(--danger)}
+    .risk-badge{
+      display:inline-block;border-radius:99px;
+      font-size:.72rem;font-weight:700;letter-spacing:.05em;
+      text-transform:uppercase;padding:.25rem .75rem;
+    }
+    .risk-badge.good{background:var(--success-lt);color:var(--success)}
+    .risk-badge.mid{background:var(--warn-lt);color:var(--warn)}
+    .risk-badge.bad{background:var(--danger-lt);color:var(--danger)}
+    .prob-desc{
+      font-size:.78rem;color:var(--text-sec);line-height:1.6;
+      padding:.9rem 1.5rem;border-top:1px solid var(--border);
+      background:var(--off-white);
+    }
+
+    /* SHAP card */
+    #shap-card{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--radius);box-shadow:var(--shadow-sm);
+      display:none;animation:fadeUp .5s ease;overflow:hidden;
+    }
+    #waterfall-img{width:100%;display:block;border-radius:0 0 var(--radius) var(--radius)}
+    .shap-note{
+      font-size:.74rem;color:var(--text-sec);line-height:1.6;
+      padding:.75rem 1.5rem;background:var(--sky);
+      border-top:1px solid var(--border);
+    }
+
+    /* ═══════════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════════ */
+    footer{
+      background:var(--navy);color:rgba(255,255,255,.5);
+      text-align:center;font-size:.72rem;padding:1.1rem 2rem;
+      line-height:1.7;
+    }
+    footer strong{color:rgba(255,255,255,.8)}
+
+    /* ═══════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════ */
+    @media(max-width:1100px){
+      .page-body{grid-template-columns:1fr}
+      .results-col{grid-row:1}
+    }
+    @media(max-width:800px){
+      .features-grid{grid-template-columns:repeat(2,1fr)}
+      .hero-illustration{display:none}
+      .hero-stats{gap:1rem}
+      .page-body{padding:1.25rem 1rem 2rem}
+      nav{padding:.7rem 1rem}
+    }
+    @media(max-width:500px){
+      .features-grid{grid-template-columns:1fr 1fr}
+      .btn-row{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════ TOP NAV ════════════ -->
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">🧬</div>
+    <div>
+      <div class="nav-title">OralSurv AI</div>
+      <div class="nav-subtitle">Clinical Survival Analysis Platform</div>
+    </div>
+  </div>
+  <div class="nav-badge">Research Prototype</div>
+  <div id="status-pill">
+    <div class="s-dot" id="s-dot"></div>
+    <span id="status-label">Initialising model…</span>
+  </div>
+</nav>
+
+<!-- ════════════ HERO ════════════ -->
+<div class="hero">
+  <img class="hero-img" src="/static/hero_hospital.jpg" alt="Medical consultation room"/>
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <img class="hero-illustration" src="/static/oral_illustration.jpg" alt="Oral cancer awareness illustration"/>
+    <div class="hero-text">
+      <div class="hero-tag">
+        <span>🤖</span> AI-Powered Prognosis
+      </div>
+      <h1 class="hero-h1">Prediction of Two-Year Survival<br/>in Oral Cancer</h1>
+      <p class="hero-desc">
+        Enter patient clinical features below to receive a personalised
+        survival probability estimate at 24 months, powered by a fully
+        parametric gradient-boosting model with patient-level SHAP explainability.
+      </p>
+      <div class="hero-stats">
+        <div class="stat-chip">
+          <span class="sv">0.7466</span>
+          <span class="sl">Test C-Index</span>
+        </div>
+        <div class="stat-chip">
+          <span class="sv">0.1629</span>
+          <span class="sl">Test IBS</span>
+        </div>
+        <div class="stat-chip">
+          <span class="sv">250</span>
+          <span class="sl">Estimators</span>
+        </div>
+        <div class="stat-chip">
+          <span class="sv">10</span>
+          <span class="sl">Features</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ PAGE BODY ════════════ -->
+<div class="page-body">
+
+  <!-- ── LEFT: Input ── -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">📋</div>
+        <div>
+          <div class="card-heading">Patient Clinical Features</div>
+          <div class="card-sub">Complete all 10 fields, then click Predict</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <form id="patient-form" novalidate>
+
+          <!-- AGE — full-width special row -->
+          <div class="age-row">
+            <div class="age-row-label">
+              <span class="age-icon">🧑</span>
+              <div class="age-txt">
+                <div class="at">Age at Diagnosis</div>
+                <div class="as">Continuous, 1 – 100 years</div>
+              </div>
+            </div>
+            <div class="age-slider-wrap">
+              <input type="range" id="age-slider" min="1" max="100" value="60"
+                     oninput="document.getElementById('age-disp').textContent=this.value"/>
+              <span class="age-badge" id="age-disp">60</span>
+            </div>
+          </div>
+
+          <!-- ROW 1: Race | Sex | Marital Status | Grade | T Stage -->
+          <div class="features-grid">
+
+            <div class="feat-cell">
+              <div class="feat-label">Race / Ethnicity</div>
+              <div class="enc-row">
+                <span class="enc-pill">0 = White</span>
+                <span class="enc-pill">1 = Black</span>
+                <span class="enc-pill">2 = Others</span>
+              </div>
+              <select id="f-Race" aria-label="Race">
+                <option value="0">0 — White</option>
+                <option value="1">1 — Black</option>
+                <option value="2">2 — Others</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">Biological Sex</div>
+              <div class="enc-row">
+                <span class="enc-pill">0 = Male</span>
+                <span class="enc-pill">1 = Female</span>
+              </div>
+              <select id="f-Sex" aria-label="Sex">
+                <option value="0">0 — Male</option>
+                <option value="1">1 — Female</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">Marital Status</div>
+              <div class="enc-row">
+                <span class="enc-pill">0=Married</span>
+                <span class="enc-pill">1=Single</span>
+                <span class="enc-pill">2=Divorced</span>
+                <span class="enc-pill">3=Widowed</span>
+                <span class="enc-pill">4=Separated</span>
+              </div>
+              <select id="f-Marital" aria-label="Marital Status">
+                <option value="0">0 — Married</option>
+                <option value="1">1 — Single</option>
+                <option value="2">2 — Divorced</option>
+                <option value="3">3 — Widowed</option>
+                <option value="4">4 — Separated</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">Tumour Grade</div>
+              <div class="enc-row">
+                <span class="enc-pill">1=Well diff.</span>
+                <span class="enc-pill">2=Moderate</span>
+                <span class="enc-pill">3=Poorly</span>
+                <span class="enc-pill">4=Undiff.</span>
+              </div>
+              <select id="f-Grade" aria-label="Grade">
+                <option value="1">1 — Well Differentiated</option>
+                <option value="2">2 — Moderately Diff.</option>
+                <option value="3">3 — Poorly Differentiated</option>
+                <option value="4">4 — Undifferentiated</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">T Stage (Tumour)</div>
+              <div class="enc-row">
+                <span class="enc-pill">1=T1 ≤2cm</span>
+                <span class="enc-pill">2=T2 2-4cm</span>
+                <span class="enc-pill">3=T3 >4cm</span>
+                <span class="enc-pill">4=T4a</span>
+                <span class="enc-pill">5=T4b</span>
+              </div>
+              <select id="f-Tstage" aria-label="T Stage">
+                <option value="1">1 — T1: ≤ 2 cm</option>
+                <option value="2">2 — T2: 2–4 cm</option>
+                <option value="3">3 — T3: > 4 cm</option>
+                <option value="4">4 — T4a: Mod. advanced</option>
+                <option value="5">5 — T4b: Significantly adv.</option>
+              </select>
+            </div>
+
+          </div><!-- /row 1 -->
+
+          <!-- ROW 2: N Stage | M Stage | Radiation | Surgery | (empty) -->
+          <div class="features-grid">
+
+            <div class="feat-cell">
+              <div class="feat-label">N Stage (Lymph)</div>
+              <div class="enc-row">
+                <span class="enc-pill">0=N0</span>
+                <span class="enc-pill">1=N1</span>
+                <span class="enc-pill">2=N2a</span>
+                <span class="enc-pill">3=N2b</span>
+                <span class="enc-pill">4=N2c</span>
+                <span class="enc-pill">5=N3</span>
+              </div>
+              <select id="f-Nstage" aria-label="N Stage">
+                <option value="0">0 — N0: No metastasis</option>
+                <option value="1">1 — N1: Single node</option>
+                <option value="2">2 — N2a: Single involvement</option>
+                <option value="3">3 — N2b: Multiple nodes</option>
+                <option value="4">4 — N2c: Bilateral nodes</option>
+                <option value="5">5 — N3: Neck spread</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">M Stage (Metastasis)</div>
+              <div class="enc-row">
+                <span class="enc-pill">0 = M0 None</span>
+                <span class="enc-pill">1 = M1 Distant</span>
+              </div>
+              <select id="f-Mstage" aria-label="M Stage">
+                <option value="0">0 — M0: No distant met.</option>
+                <option value="1">1 — M1: Distant metastasis</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">Radiation Therapy</div>
+              <div class="enc-row">
+                <span class="enc-pill">0 = No</span>
+                <span class="enc-pill">1 = Yes</span>
+              </div>
+              <select id="f-Radiation" aria-label="Radiation">
+                <option value="0">0 — No Radiation</option>
+                <option value="1">1 — Radiation Received</option>
+              </select>
+            </div>
+
+            <div class="feat-cell">
+              <div class="feat-label">Surgical Resection</div>
+              <div class="enc-row">
+                <span class="enc-pill">0 = No</span>
+                <span class="enc-pill">1 = Yes</span>
+              </div>
+              <select id="f-Surgery" aria-label="Surgery">
+                <option value="1">1 — Surgery Performed</option>
+                <option value="0">0 — No Surgery</option>
+              </select>
+            </div>
+
+            <!-- Predict button fills 5th cell -->
+            <div class="feat-cell" style="justify-content:flex-end;padding-top:.5rem">
+              <div style="font-size:.65rem;color:var(--teal);margin-bottom:.4rem;line-height:1.5;font-weight:600">
+                ⚡ Fast AI analysis with SHAP (~3s)
+              </div>
+              <button type="submit" id="btn-predict" disabled style="width:100%">
+                <span id="btn-icon">🔬</span>
+                <span id="btn-txt">Predict Survival</span>
+              </button>
+            </div>
+
+          </div><!-- /row 2 -->
+
+        </form>
+      </div><!-- /card-body -->
+    </div><!-- /card -->
+  </div><!-- /left -->
+
+  <!-- ── RIGHT: Results ── -->
+  <div class="results-col">
+
+    <!-- Placeholder -->
+    <div class="placeholder-card" id="placeholder-card">
+      <img class="stats-img" src="/static/survival_stats.jpg" alt="Survival statistics illustration"/>
+      <div class="placeholder-body">
+        <h3>🩺 Awaiting Patient Data</h3>
+        <p>
+          Fill in all clinical features on the left panel and
+          click <strong>Predict Survival</strong> to receive the
+          AI prediction and SHAP feature explanation.
+        </p>
+      </div>
+    </div>
+
+    <!-- Probability Result -->
+    <div id="prob-card">
+      <div class="prob-top">
+        <div class="gauge-wrap">
+          <svg id="gauge-svg" viewBox="0 0 110 110">
+            <circle cx="55" cy="55" r="45" fill="none"
+                    stroke="#EEF2F7" stroke-width="11"/>
+            <circle id="gauge-ring" cx="55" cy="55" r="45" fill="none"
+                    stroke="url(#gGrad)" stroke-width="11"
+                    stroke-linecap="round"
+                    stroke-dasharray="282.74"
+                    stroke-dashoffset="282.74"
+                    transform="rotate(-90 55 55)"
+                    style="transition:stroke-dashoffset 1.1s ease"/>
+            <defs>
+              <linearGradient id="gGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#1565C0"/>
+                <stop offset="100%" stop-color="#00796B"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-pct" id="gauge-pct">—</span>
+            <span class="gauge-lbl">Survival</span>
+          </div>
+        </div>
+        <div class="prob-meta">
+          <div class="prob-title">P(Survival &gt; 24 Months)</div>
+          <div class="prob-big" id="prob-val">—</div>
+          <span class="risk-badge" id="risk-badge">—</span>
+        </div>
+      </div>
+      <div class="prob-desc" id="prob-desc">—</div>
+    </div>
+
+    <!-- SHAP Waterfall -->
+    <div id="shap-card">
+      <div class="card-header">
+        <div class="card-icon">📊</div>
+        <div>
+          <div class="card-heading">SHAP Waterfall — Feature Contributions</div>
+          <div class="card-sub">Patient-level explainability</div>
+        </div>
+      </div>
+      <img id="waterfall-img" src="" alt="SHAP Waterfall"/>
+      <div class="shap-note">
+        🟢 <strong>Green bars</strong> increase survival probability &nbsp;|&nbsp;
+        🔴 <strong>Red bars</strong> decrease it. Each bar shows the feature's individual contribution relative to the cohort baseline.
+      </div>
+    </div>
+
+  </div><!-- /results -->
+</div><!-- /page-body -->
+
+<footer>
+  <strong>Oral Cancer Two-Year Survival Prediction</strong> &nbsp;·&nbsp;
+  FPBoostExtended + SHAP KernelExplainer &nbsp;·&nbsp;
+  For research and clinical discussion purposes only — not a substitute for professional clinical judgment.
+</footer>
+
+<script>
+/* ─── STATUS POLLING ─────────────────────────────────── */
+const btn     = document.getElementById('btn-predict');
+const sDot    = document.getElementById('s-dot');
+const sLabel  = document.getElementById('status-label');
+
+function pollStatus(){
+  fetch('/status')
+    .then(r=>r.json())
+    .then(d=>{
+      if(d.status==='ready' || d.ready===true){
+        sDot.className='s-dot ready';
+        sLabel.textContent='✓ Model ready';
+        btn.disabled=false;
+      } else if(d.status==='error'){
+        sDot.className='s-dot error';
+        sLabel.textContent='✗ Error: '+(d.error||'Unknown');
+      } else {
+        sLabel.textContent='Initializing model…';
+        setTimeout(pollStatus, 1500);
+      }
+    })
+    .catch(()=>setTimeout(pollStatus, 2000));
+}
+pollStatus();
+
+/* ─── GAUGE ──────────────────────────────────────────── */
+function animateGauge(p){
+  const circ=2*Math.PI*45;
+  document.getElementById('gauge-ring').style.strokeDashoffset=circ*(1-p);
+  document.getElementById('gauge-pct').textContent=Math.round(p*100)+'%';
+}
+
+/* ─── FORM SUBMIT ────────────────────────────────────── */
+document.getElementById('patient-form').addEventListener('submit',async function(e){
+  e.preventDefault();
+
+  const age   = parseFloat(document.getElementById('age-disp').textContent);
+  const payload = {
+    "Age":            age,
+    "Race":           parseFloat(document.getElementById('f-Race').value),
+    "Sex":            parseFloat(document.getElementById('f-Sex').value),
+    "Marital status": parseFloat(document.getElementById('f-Marital').value),
+    "Grade":          parseFloat(document.getElementById('f-Grade').value),
+    "T stage":        parseFloat(document.getElementById('f-Tstage').value),
+    "N stage":        parseFloat(document.getElementById('f-Nstage').value),
+    "M stage":        parseFloat(document.getElementById('f-Mstage').value),
+    "Radiation":      parseFloat(document.getElementById('f-Radiation').value),
+    "Surgery":        parseFloat(document.getElementById('f-Surgery').value),
+  };
+
+  /* loading state */
+  btn.disabled=true;
+  document.getElementById('btn-icon').innerHTML='<div class="spinner"></div>';
+  document.getElementById('btn-txt').textContent='Computing…';
+
+  try{
+    const resp = await fetch('/predict',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    if(data.error){alert('Error: '+data.error);return;}
+
+    /* hide placeholder */
+    document.getElementById('placeholder-card').style.display='none';
+
+    /* probability card */
+    const pc   = document.getElementById('prob-card');
+    const pv   = document.getElementById('prob-val');
+    const rb   = document.getElementById('risk-badge');
+    const pdesc= document.getElementById('prob-desc');
+    pc.style.display='block';
+
+    const p = data.prob_24m;
+    pv.textContent=(p*100).toFixed(1)+'%';
+    animateGauge(p);
+
+    if(p>=0.60){
+      pv.className='prob-big good';
+      rb.className='risk-badge good';rb.textContent='✔ Low Risk';
+      pdesc.textContent='The model predicts a favourable prognosis. This patient has a high likelihood of surviving beyond 24 months from diagnosis.';
+    } else if(p>=0.35){
+      pv.className='prob-big mid';
+      rb.className='risk-badge mid';rb.textContent='⚠ Intermediate Risk';
+      pdesc.textContent='The model predicts an intermediate prognosis. Close clinical monitoring and multidisciplinary team evaluation are recommended.';
+    } else {
+      pv.className='prob-big bad';
+      rb.className='risk-badge bad';rb.textContent='✖ High Risk';
+      pdesc.textContent='The model predicts an unfavourable prognosis. Intensive clinical intervention and palliative care planning may be warranted.';
+    }
+
+    /* SHAP */
+    const sc=document.getElementById('shap-card');
+    sc.style.display='block';
+    document.getElementById('waterfall-img').src=data.waterfall_img;
+
+    /* scroll */
+    pc.scrollIntoView({behavior:'smooth',block:'nearest'});
+
+  } catch(err){
+    alert('Network error: '+err.message);
+  } finally {
+    btn.disabled=false;
+    document.getElementById('btn-icon').textContent='🔬';
+    document.getElementById('btn-txt').textContent='Predict Survival';
+  }
+});
+</script>
+</body>
+</html>
