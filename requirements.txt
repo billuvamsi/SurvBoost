@@ -1,9 +1,16 @@
+# Python 3.10-3.12 (the official FPBoost package does not support newer versions)
 numpy
 scipy
 pandas
 scikit-learn
 scikit-survival
 torch
+lifelines          # Weibull and log-normal AFT baselines
+pycox              # DeepSurv and DeepHit baselines
+fpboost            # official FPBoost baseline
 shap
 matplotlib
+openpyxl
 jupyter
+# DSM and DCM baselines: install separately, without its pinned dependencies:
+#   pip install --no-deps auton-survival

@@ -25,7 +25,7 @@ build/
 .DS_Store
 Thumbs.db
 
-# Data files
+# Data files (patient-level data must never be committed)
 *.csv
 *.xlsx
 *.xls
@@ -59,3 +59,12 @@ figures/generated/
 
 # Local configuration
 .env
+
+# Summary results reported in the paper ARE tracked (aggregated, no patient rows)
+!results/
+!results/**/
+!results/**/*.csv
+
+# Patient-level outputs: never commit
+oof_predictions_train.csv
+*_oof_*.csv
