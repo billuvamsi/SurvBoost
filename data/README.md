@@ -1,9 +1,12 @@
 # Data
 
-The patient-level SEER dataset used in the associated study is not distributed with this repository.
+The SEER patient-level data are **not** included and must never be committed to this repository
+(the SEER data-use agreement does not allow redistribution).
 
-The study uses oral cancer records obtained from the Surveillance, Epidemiology, and End Results (SEER) database. Researchers interested in reproducing the analysis should obtain the appropriate SEER research data through the official SEER access procedures.
+To reproduce the study, request access at <https://seer.cancer.gov/data/>, extract the cohort as described
+in the main README (ICD-O-3 C00–C06, 1975–2022, complete cases, duplicates removed: 10,500 patients),
+and save the encoded file here as:
 
-After obtaining the data, prepare the analysis dataset according to the inclusion criteria, feature definitions, and encoding procedure described in the associated manuscript.
+    data/Dataset_with_encodings.csv
 
-Patient-level data should not be committed to this repository.
+The required columns and codes are listed in the main README.

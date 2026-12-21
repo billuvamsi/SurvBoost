@@ -8,6 +8,16 @@ import torch.nn.functional as F
 from sklearn.base import BaseEstimator, check_is_fitted
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.utils._param_validation import Interval, StrOptions
+try:  # scikit-learn >= 1.6
+    from sklearn.utils.validation import validate_data as _sk_validate_data
+except ImportError:  # older scikit-learn
+    _sk_validate_data = None
+
+
+def _validate(est, X, reset=True):
+    if _sk_validate_data is not None:
+        return _sk_validate_data(est, X, reset=reset)
+    return est._validate_data(X, reset=reset)
 from sksurv.base import SurvivalAnalysisMixin
 from sksurv.functions import StepFunction
 from sksurv.util import check_array_survival
@@ -70,6 +80,8 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         "l1_ratio": [Interval(numbers.Real, 0, 1, closed="both")],
         "uniform_heads": [bool],
         "heads_activation": [StrOptions({"relu", "softmax"})],
+        "param_activation": [StrOptions({"relu", "softplus"})],
+        "param_floor": [Interval(numbers.Real, 0, None, closed="left")],
     }
 
     def __init__(
@@ -86,6 +98,8 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         uniform_heads: bool = False,
         heads_activation: str = "relu",
         random_state: Optional[int] = None,
+        param_activation: str = "relu",
+        param_floor: float = 0.0,
     ):
         self.weibull_heads = weibull_heads
         self.loglogistic_heads = loglogistic_heads
@@ -107,6 +121,10 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         self.uniform_heads = uniform_heads
         self.heads_activation = heads_activation
         self.random_state = random_state
+        # "relu" reproduces the submitted paper; "softplus" + param_floor>0
+        # guarantees strictly positive eta, k, rho (Reviewer 1 & 2).
+        self.param_activation = param_activation
+        self.param_floor = param_floor
 
         self._base_timeline = np.linspace(0, 1, 100)
 
@@ -161,6 +179,17 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         rhos = self._predict_component(X, self.init_rho_, self.rho_heads_).reshape((-1, self.heads, 1))
         ws = self._predict_ws(X).reshape((-1, self.heads, 1))
         return np.concatenate([etas, ks, rhos, ws], -1)
+
+    def _pos(self, z):
+        """Map raw boosted outputs to valid (non-negative / strictly positive) parameters."""
+        if self.param_activation == "softplus":
+            return F.softplus(z) + self.param_floor
+        return F.relu(z) + self.param_floor
+
+    def _weights(self, z):
+        if self.heads_activation == "relu":
+            return F.relu(z)
+        return F.softmax(z, dim=1)
 
     # --- Distributions ---
     # Weibull
@@ -239,13 +268,10 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
     def _get_neg_grads(self, params, events, times):
         params_torch = Variable(torch.tensor(params).float(), requires_grad=True)
 
-        etas = F.relu(params_torch[:, :, 0])
-        ks = F.relu(params_torch[:, :, 1])
-        rhos = F.relu(params_torch[:, :, 2])
-        if self.heads_activation == "relu":
-            ws = F.relu(params_torch[:, :, 3])
-        else:
-            ws = F.softmax(params_torch[:, :, 3], dim=1)
+        etas = self._pos(params_torch[:, :, 0])
+        ks = self._pos(params_torch[:, :, 1])
+        rhos = self._pos(params_torch[:, :, 2])
+        ws = self._weights(params_torch[:, :, 3])
 
         hazard = torch.zeros(len(times))
         cum_hazard = torch.zeros(len(times))
@@ -292,8 +318,12 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         events = torch.tensor(events.copy()).float().reshape((-1,))
         times = torch.tensor(times.copy()).float().reshape((-1, 1))
 
+        # Raw parameters are kept as a running sum and updated with the newest
+        # trees only. This is mathematically identical to re-predicting all trees
+        # every round (as the original FPBoost-derived loop did) but O(M) instead of O(M^2).
+        params = self._predict_params(X)
+        lr = self.learning_rate
         for _ in range(self.n_estimators):
-            params = self._predict_params(X)
             neg_grads = self._get_neg_grads(params, events, times)
             eta_grads = neg_grads[:, :, 0]
             k_grads = neg_grads[:, :, 1]
@@ -301,15 +331,23 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
             w_grads = neg_grads[:, :, 3]
 
             for i in range(self.heads):
-                self.eta_heads_[i].append(self._fit_base_learner(X, eta_grads[:, i]))
-                self.k_heads_[i].append(self._fit_base_learner(X, k_grads[:, i]))
-                self.rho_heads_[i].append(self._fit_base_learner(X, rho_grads[:, i]))
+                reg = self._fit_base_learner(X, eta_grads[:, i])
+                self.eta_heads_[i].append(reg)
+                params[:, i, 0] += lr * reg.predict(X)
+                reg = self._fit_base_learner(X, k_grads[:, i])
+                self.k_heads_[i].append(reg)
+                params[:, i, 1] += lr * reg.predict(X)
+                reg = self._fit_base_learner(X, rho_grads[:, i])
+                self.rho_heads_[i].append(reg)
+                params[:, i, 2] += lr * reg.predict(X)
                 if not self.uniform_heads:
-                    self.w_heads_[i].append(self._fit_base_learner(X, w_grads[:, i]))
+                    reg = self._fit_base_learner(X, w_grads[:, i])
+                    self.w_heads_[i].append(reg)
+                    params[:, i, 3] += lr * reg.predict(X)
 
     def fit(self, X, y) -> "SurvBoost":
         self._validate_params()
-        X = self._validate_data(X)
+        X = _validate(self, X)
         events, times = check_array_survival(X, y)
         self.max_time_ = times.max()
         times = times / self.max_time_
@@ -319,7 +357,7 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         return self
 
     def predict(self, X):
-        X = self._validate_data(X, reset=False)
+        X = _validate(self, X, reset=False)
         cum_hazard = self._predict_cumulative_hazard(X, self._base_timeline)
         survival = np.exp(-cum_hazard)
         return -(survival.sum(axis=1) / len(self._base_timeline))
@@ -327,10 +365,10 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
     def _predict_cumulative_hazard(self, X, times):
         check_is_fitted(self, "unique_times_")
         params = torch.tensor(self._predict_params(X)).float()
-        etas = F.relu(params[:, :, 0]).numpy().reshape((-1, self.heads, 1))
-        ks = F.relu(params[:, :, 1]).numpy().reshape((-1, self.heads, 1))
-        rhos = F.relu(params[:, :, 2]).numpy().reshape((-1, self.heads, 1))
-        ws = F.relu(params[:, :, 3]).numpy().reshape((-1, self.heads, 1)) if self.heads_activation == "relu" else F.softmax(params[:, :, 3], dim=1).numpy().reshape((-1, self.heads, 1))
+        etas = self._pos(params[:, :, 0]).numpy().reshape((-1, self.heads, 1))
+        ks = self._pos(params[:, :, 1]).numpy().reshape((-1, self.heads, 1))
+        rhos = self._pos(params[:, :, 2]).numpy().reshape((-1, self.heads, 1))
+        ws = self._weights(params[:, :, 3]).numpy().reshape((-1, self.heads, 1))
 
         cum_hazard = np.zeros((len(X), len(times)))
 
@@ -366,6 +404,12 @@ class SurvBoost(SurvivalAnalysisMixin, BaseEstimator):
         if return_array: return survival
         times = self.max_time_ * times
         return np.array([StepFunction(times, survival[i]) for i in range(len(X))])
+
+    def predict_survival_at(self, X, t):
+        """Exact S(t | x) at time t (same units as training times, e.g. months)."""
+        X = _validate(self, X, reset=False)
+        t_scaled = np.atleast_1d(np.asarray(t, dtype=float)) / self.max_time_
+        return np.exp(-self._predict_cumulative_hazard(X, t_scaled))
 
     def get_head_info(self):
         return {

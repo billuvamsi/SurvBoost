@@ -1,0 +1,9 @@
+{
+  "n_total": 10500,
+  "n_train": 8400,
+  "n_test": 2100,
+  "event_rate_train": 0.4344047619047619,
+  "event_rate_test": 0.4342857142857143,
+  "median_followup_months": 80.0,
+  "events_before_24m_total": 2662
+}
